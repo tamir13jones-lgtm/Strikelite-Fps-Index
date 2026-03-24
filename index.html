@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>StrikeLite FPS</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #111;
+    color: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    touch-action: none;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+  }
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+  #topLeft, #topRight, #message, #menu, #crosshair, #mobileUI, #buyOverlay {
+    position: fixed;
+  }
+  #topLeft, #topRight {
+    top: 12px;
+    background: rgba(0,0,0,0.38);
+    border: 1px solid rgba(255,255,255,0.16);
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    backdrop-filter: blur(6px);
+  }
+  #topLeft { left: 12px; }
+  #topRight { right: 12px; text-align: right; }
+  #message {
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.58);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px;
+    padding: 8px 12px;
+    max-width: 90vw;
+    text-align: center;
+    display: none;
+  }
+  #crosshair {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
+    z-index: 6;
+  }
+  #crosshair::before, #crosshair::after {
+    content: "";
+    position: absolute;
+    background: rgba(255,255,255,0.9);
+  }
+  #crosshair::before { left: 11px; top: 0; width: 2px; height: 24px; }
+  #crosshair::after { top: 11px; left: 0; width: 24px; height: 2px; }
+  #menu, #buyOverlay {
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at center, rgba(45,45,45,0.2), rgba(0,0,0,0.84)),
+      linear-gradient(180deg, rgba(18,18,18,0.8), rgba(0,0,0,0.95));
+    z-index: 20;
+    padding: 16px;
+  }
+  #buyOverlay { display: none; z-index: 18; }
+  .panel {
+    width: min(720px, 94vw);
+    background: rgba(14,14,14,0.95);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 0 40px rgba(0,0,0,0.45);
+  }
+  h1, h2, p { margin: 0 0 12px; }
+  h1 { font-size: 32px; }
+  h2 { font-size: 24px; }
+  .sub { color: #cfcfcf; line-height: 1.45; }
+  .btnRow {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  button {
+    border: none;
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 15px;
+    font-weight: 700;
+    color: white;
+    background: #1d66e8;
+  }
+  button.secondary {
+    background: #252525;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+  .buyGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .buyCard {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .buyCard strong { display: block; margin-bottom: 6px; }
+  .buyCard button { width: 100%; margin-top: 8px; }
+  #mobileUI {
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .joyBase, .lookPad, .actionBtn {
+    position: absolute;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .joyBase, .lookPad {
+    width: 132px;
+    height: 132px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(4px);
+  }
+  .joyBase { left: 16px; bottom: 18px; }
+  .lookPad { right: 16px; bottom: 18px; }
+  .knob {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    left: 36px;
+    top: 36px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.18);
+    border: 2px solid rgba(255,255,255,0.18);
+  }
+  .actionBtn {
+    width: 82px;
+    height: 82px;
+    right: 24px;
+    bottom: 172px;
+    border-radius: 50%;
+    background: rgba(196,39,39,.82);
+    border: 2px solid rgba(255,255,255,.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    box-shadow: 0 0 22px rgba(0,0,0,.3);
+  }
+  .smallAction {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: rgba(30,30,30,.8);
+    border: 2px solid rgba(255,255,255,.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  #reloadBtn { left: 158px; bottom: 28px; }
+  #buyBtnMobile { left: 232px; bottom: 28px; }
+  @media (pointer:fine) {
+    #mobileUI { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="topLeft">
+    <div><strong>HP:</strong> <span id="hp">100</span></div>
+    <div><strong>Armor:</strong> <span id="armor">0</span></div>
+    <div><strong>Ammo:</strong> <span id="ammo">12 / 36</span></div>
+  </div>
+  <div id="topRight">
+    <div><strong>Money:</strong> $<span id="money">800</span></div>
+    <div><strong>Round:</strong> <span id="round">1</span></div>
+    <div><strong>Enemies:</strong> <span id="enemyCount">0</span></div>
+  </div>
+  <div id="message"></div>
+  <div id="crosshair"></div>
+</div>
+<div id="mobileUI">
+  <div class="joyBase" id="moveBase"><div class="knob" id="moveKnob"></div></div>
+  <div class="lookPad" id="lookBase"><div class="knob" id="lookKnob"></div></div>
+  <div class="actionBtn" id="fireBtn">FIRE</div>
+  <div class="actionBtn smallAction" id="reloadBtn">RELOAD</div>
+  <div class="actionBtn smallAction" id="buyBtnMobile">BUY</div>
+</div>
+<div id="buyOverlay">
+  <div class="panel">
+    <h2>Buy Menu</h2>
+    <p class="sub">Round-start style buy system. Buy with your cash. Desktop: press B. Mobile: BUY button.</p>
+    <div class="buyGrid">
+      <div class="buyCard"><strong>Glock</strong><div>Free starter pistol</div><button data-buy="glock">$0</button></div>
+      <div class="buyCard"><strong>Heavy Pistol</strong><div>High damage, low mag</div><button data-buy="deagle">$700</button></div>
+      <div class="buyCard"><strong>SMG</strong><div>Fast fire, low damage</div><button data-buy="smg">$1200</button></div>
+      <div class="buyCard"><strong>Rifle</strong><div>Balanced main gun</div><button data-buy="rifle">$2700</button></div>
+      <div class="buyCard"><strong>Kevlar</strong><div>Armor set to 100</div><button data-buy="armor">$650</button></div>
+      <div class="buyCard"><strong>Full Heal</strong><div>HP restored to 100</div><button data-buy="heal">$500</button></div>
+    </div>
+    <div class="btnRow"><button class="secondary" id="closeBuy">Close</button></div>
+  </div>
+</div>
+<div id="menu">
+  <div class="panel">
+    <h1>StrikeLite FPS</h1>
+    <p class="sub">A compact browser FPS inspired by tactical bomb-site shooters. It is not a full Counter-Strike remake, but it is a complete playable mini-game in one HTML file with rounds, money, buy menu, multiple guns, enemies, raycast walls, and mobile controls.</p>
+    <p class="sub">Desktop: WASD move, mouse look, click shoot, R reload, B buy.<br>Phone: left joystick move, right joystick look, FIRE shoots, BUY opens shop.</p>
+    <div class="btnRow"><button id="startBtn">Start Match</button><button class="secondary" id="learnBtn">What To Study In Code</button></div>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const hpEl = document.getElementById("hp");
+  const armorEl = document.getElementById("armor");
+  const ammoEl = document.getElementById("ammo");
+  const moneyEl = document.getElementById("money");
+  const roundEl = document.getElementById("round");
+  const enemyCountEl = document.getElementById("enemyCount");
+  const messageEl = document.getElementById("message");
+  const menu = document.getElementById("menu");
+  const buyOverlay = document.getElementById("buyOverlay");
+  const startBtn = document.getElementById("startBtn");
+  const learnBtn = document.getElementById("learnBtn");
+  const moveBase = document.getElementById("moveBase");
+  const moveKnob = document.getElementById("moveKnob");
+  const lookBase = document.getElementById("lookBase");
+  const lookKnob = document.getElementById("lookKnob");
+  const fireBtn = document.getElementById("fireBtn");
+  const reloadBtn = document.getElementById("reloadBtn");
+  const buyBtnMobile = document.getElementById("buyBtnMobile");
+  const closeBuy = document.getElementById("closeBuy");
+  let W = innerWidth;
+  let H = innerHeight;
+  function resize() { W = innerWidth; H = innerHeight; canvas.width = W; canvas.height = H; }
+  addEventListener("resize", resize); resize();
+  const MAP = [
+    "111111111111111","100000010000001","101111010111101","100001000100001","111001111100101",
+    "100000000000001","101111011111101","100001010000001","101101010111101","1000010001000E1",
+    "101111111101101","100000000001001","101111011111101","100000010000001","111111111111111"
+  ];
+  const mapW = MAP[0].length, mapH = MAP.length;
+  const WEAPONS = {
+    glock:{name:"Glock",magSize:12,reserveMax:36,damage:22,fireDelay:16,spread:0.028,price:0,color:"#777"},
+    deagle:{name:"Heavy Pistol",magSize:7,reserveMax:21,damage:52,fireDelay:28,spread:0.018,price:700,color:"#9d8b61"},
+    smg:{name:"SMG",magSize:24,reserveMax:96,damage:13,fireDelay:7,spread:0.034,price:1200,color:"#5a7d8b"},
+    rifle:{name:"Rifle",magSize:30,reserveMax:90,damage:28,fireDelay:9,spread:0.020,price:2700,color:"#486d4b"}
+  };
+  const state = {
+    running:false,hp:100,armor:0,money:800,round:1,fireCooldown:0,weaponKey:"glock",weapon:null,
+    ammo:12,reserve:36,kills:0,player:{x:1.6,y:1.6,angle:0.2,speed:0.05},enemies:[],particles:[]
+  };
+  function resetForNewMatch(){ state.money=800; state.round=1; state.kills=0; equipWeapon("glock", true); state.armor=0; state.hp=100; beginRound(); }
+  function beginRound(){
+    state.running=true; state.player.x=1.6; state.player.y=1.6; state.player.angle=0.25; state.hp=Math.max(1,state.hp); state.fireCooldown=0; state.particles=[];
+    if(state.ammo<=0&&state.reserve<=0) equipWeapon(state.weaponKey,true);
+    state.enemies=[];
+    const count=Math.min(3+state.round,8);
+    const spawns=[[12.4,1.8],[13.2,7.5],[12.7,12.5],[7.5,5.5],[10.2,9.3],[3.5,12.5],[6.5,2.7],[8.5,13.2]];
+    for(let i=0;i<count;i++){ const s=spawns[i%spawns.length]; state.enemies.push({x:s[0],y:s[1],hp:45+state.round*8,alive:true,speed:0.010+Math.random()*0.006+Math.min(state.round*0.0004,0.005),attackCd:0,hitFlash:0}); }
+    updateHUD(); showMessage("Round "+state.round+" start. Press B to buy.");
+  }
+  function equipWeapon(key, refill=false){ state.weaponKey=key; state.weapon=WEAPONS[key]; if(refill){ state.ammo=state.weapon.magSize; state.reserve=state.weapon.reserveMax; } updateHUD(); }
+  function isWall(x,y){ const mx=Math.floor(x), my=Math.floor(y); if(mx<0||my<0||mx>=mapW||my>=mapH) return true; return MAP[my][mx]==="1"; }
+  function tryMove(nx,ny){ const r=0.16; if(!isWall(nx-r,state.player.y)&&!isWall(nx+r,state.player.y)) state.player.x=nx; if(!isWall(state.player.x,ny-r)&&!isWall(state.player.x,ny+r)) state.player.y=ny; }
+  function normalizeAngle(a){ while(a<-Math.PI)a+=Math.PI*2; while(a>Math.PI)a-=Math.PI*2; return a; }
+  function hasLineOfSight(x1,y1,x2,y2){ const steps=Math.ceil(Math.hypot(x2-x1,y2-y1)*15); for(let i=0;i<=steps;i++){ const t=i/steps; const x=x1+(x2-x1)*t; const y=y1+(y2-y1)*t; if(isWall(x,y)) return false; } return true; }
+  function showMessage(text, ms=1800){ messageEl.textContent=text; messageEl.style.display="block"; clearTimeout(showMessage._t); showMessage._t=setTimeout(()=>messageEl.style.display="none",ms); }
+  function updateHUD(){ hpEl.textContent=Math.max(0,Math.floor(state.hp)); armorEl.textContent=state.armor; ammoEl.textContent=`${state.ammo} / ${state.reserve} (${state.weapon?state.weapon.name:""})`; moneyEl.textContent=state.money; roundEl.textContent=state.round; enemyCountEl.textContent=state.enemies.filter(e=>e.alive).length; }
+  const keys={};
+  addEventListener("keydown",e=>{ keys[e.key.toLowerCase()]=true; if(e.key.toLowerCase()==="r") reload(); if(e.key.toLowerCase()==="b") toggleBuy(); });
+  addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+  canvas.addEventListener("click",()=>{ if(!state.running) return; if(buyOverlay.style.display==="flex") return; if(document.pointerLockElement!==canvas&&matchMedia("(pointer:fine)").matches){ canvas.requestPointerLock?.(); } else { shoot(); } });
+  document.addEventListener("mousedown",e=>{ if(state.running&&e.button===0&&document.pointerLockElement===canvas&&buyOverlay.style.display!=="flex") shoot(); });
+  document.addEventListener("mousemove",e=>{ if(document.pointerLockElement===canvas&&state.running&&buyOverlay.style.display!=="flex") state.player.angle += e.movementX*0.0031; });
+  const touchMove={active:false,x:0,y:0}, touchLook={active:false,x:0,y:0};
+  function setStick(baseEl, knobEl, clientX, clientY, out){ const rect=baseEl.getBoundingClientRect(); const cx=rect.left+rect.width/2, cy=rect.top+rect.height/2; const dx=clientX-cx, dy=clientY-cy; const max=36, mag=Math.hypot(dx,dy), mul=mag>max?max/mag:1; const kx=dx*mul, ky=dy*mul; knobEl.style.left=`${36+kx}px`; knobEl.style.top=`${36+ky}px`; out.active=true; out.x=kx/max; out.y=ky/max; }
+  function resetStick(knobEl,out){ knobEl.style.left="36px"; knobEl.style.top="36px"; out.active=false; out.x=0; out.y=0; }
+  function bindStick(baseEl, knobEl, out){ baseEl.addEventListener("touchstart",e=>{ const t=e.touches[0]; setStick(baseEl,knobEl,t.clientX,t.clientY,out); e.preventDefault(); },{passive:false}); baseEl.addEventListener("touchmove",e=>{ const t=e.touches[0]; setStick(baseEl,knobEl,t.clientX,t.clientY,out); e.preventDefault(); },{passive:false}); baseEl.addEventListener("touchend",()=>resetStick(knobEl,out)); baseEl.addEventListener("touchcancel",()=>resetStick(knobEl,out)); }
+  bindStick(moveBase, moveKnob, touchMove); bindStick(lookBase, lookKnob, touchLook);
+  function bindTap(el, fn){ el.addEventListener("touchstart",e=>{ e.preventDefault(); fn(); },{passive:false}); el.addEventListener("mousedown",e=>{ e.preventDefault(); fn(); }); }
+  bindTap(fireBtn, shoot); bindTap(reloadBtn, reload); bindTap(buyBtnMobile, toggleBuy);
+  function reload(){ if(!state.running||!state.weapon) return; if(state.ammo>=state.weapon.magSize||state.reserve<=0) return; const need=state.weapon.magSize-state.ammo; const take=Math.min(need,state.reserve); state.ammo+=take; state.reserve-=take; playReloadSound(); showMessage("Reloaded "+state.weapon.name+"."); updateHUD(); }
+  function shoot(){
+    if(!state.running||buyOverlay.style.display==="flex"||!state.weapon) return; if(state.fireCooldown>0) return; if(state.ammo<=0){ showMessage("Out of ammo."); playDryFire(); return; }
+    state.ammo--; state.fireCooldown=state.weapon.fireDelay; playShotSound(); let hitEnemy=null, bestDist=Infinity;
+    for(const enemy of state.enemies){ if(!enemy.alive) continue; const dx=enemy.x-state.player.x, dy=enemy.y-state.player.y, dist=Math.hypot(dx,dy); const spread=(Math.random()-0.5)*state.weapon.spread; const ang=normalizeAngle(Math.atan2(dy,dx)-(state.player.angle+spread)); const hitWidth=0.05+0.13/Math.max(0.6,dist); if(Math.abs(ang)<hitWidth&&hasLineOfSight(state.player.x,state.player.y,enemy.x,enemy.y)&&dist<bestDist){ hitEnemy=enemy; bestDist=dist; } }
+    if(hitEnemy){ hitEnemy.hp-=state.weapon.damage; hitEnemy.hitFlash=5; for(let i=0;i<9;i++) state.particles.push({x:hitEnemy.x,y:hitEnemy.y,dx:(Math.random()-0.5)*0.06,dy:(Math.random()-0.5)*0.06,life:14+Math.random()*10}); if(hitEnemy.hp<=0){ hitEnemy.alive=false; state.kills++; state.money+=300; showMessage("Enemy eliminated. +$300"); } }
+    updateHUD();
+  }
+  function toggleBuy(){ if(!state.running) return; buyOverlay.style.display = buyOverlay.style.display === "flex" ? "none" : "flex"; }
+  document.querySelectorAll("[data-buy]").forEach(btn=>btn.addEventListener("click",()=>{
+    const key=btn.getAttribute("data-buy");
+    if(key==="armor"){ if(state.money<650){ showMessage("Not enough money."); return; } state.money-=650; state.armor=100; playBuySound(); showMessage("Kevlar purchased."); }
+    else if(key==="heal"){ if(state.money<500){ showMessage("Not enough money."); return; } state.money-=500; state.hp=100; playBuySound(); showMessage("Healed to 100."); }
+    else { const weapon=WEAPONS[key]; if(state.money<weapon.price){ showMessage("Not enough money."); return; } state.money-=weapon.price; equipWeapon(key,true); playBuySound(); showMessage(weapon.name+" purchased."); }
+    updateHUD();
+  }));
+  closeBuy.addEventListener("click",()=>buyOverlay.style.display="none");
+  function update(){
+    if(!state.running) return; if(state.fireCooldown>0) state.fireCooldown--;
+    if(state.enemies.every(e=>!e.alive)){ state.running=false; state.round++; state.money+=1000; updateHUD(); menu.style.display="flex"; menu.querySelector(".panel").innerHTML=`<h2>Round Cleared</h2><p class="sub">You won the round. +$1000. Buy up and go again.</p><div class="btnRow"><button id="nextRoundBtn">Next Round</button></div>`; document.getElementById("nextRoundBtn").addEventListener("click",()=>{ menu.style.display="none"; beginRound(); }); return; }
+    const p=state.player; let moveX=0, moveY=0;
+    if(keys["w"]){ moveX+=Math.cos(p.angle); moveY+=Math.sin(p.angle);} if(keys["s"]){ moveX-=Math.cos(p.angle); moveY-=Math.sin(p.angle);} if(keys["a"]){ moveX+=Math.cos(p.angle-Math.PI/2); moveY+=Math.sin(p.angle-Math.PI/2);} if(keys["d"]){ moveX+=Math.cos(p.angle+Math.PI/2); moveY+=Math.sin(p.angle+Math.PI/2);} 
+    if(touchMove.active){ moveX += Math.cos(p.angle) * (-touchMove.y) + Math.cos(p.angle + Math.PI/2) * touchMove.x; moveY += Math.sin(p.angle) * (-touchMove.y) + Math.sin(p.angle + Math.PI/2) * touchMove.x; }
+    if(touchLook.active){ p.angle += touchLook.x * 0.06; }
+    const mag=Math.hypot(moveX,moveY); if(mag>0.001&&buyOverlay.style.display!=="flex"){ moveX/=mag; moveY/=mag; tryMove(p.x+moveX*p.speed,p.y+moveY*p.speed); }
+    for(const enemy of state.enemies){ if(!enemy.alive) continue; if(enemy.hitFlash>0) enemy.hitFlash--; const dx=p.x-enemy.x, dy=p.y-enemy.y, d=Math.hypot(dx,dy); if(d<8&&hasLineOfSight(enemy.x,enemy.y,p.x,p.y)){ enemy.x += (dx/(d||1))*enemy.speed; enemy.y += (dy/(d||1))*enemy.speed; if(isWall(enemy.x,enemy.y)){ enemy.x -= (dx/(d||1))*enemy.speed; enemy.y -= (dy/(d||1))*enemy.speed; } } if(d<0.6&&enemy.attackCd<=0){ let dmg=10+Math.random()*6; if(state.armor>0){ const absorb=Math.min(state.armor,Math.ceil(dmg*0.6)); state.armor-=absorb; dmg-=absorb*0.5; } state.hp-=dmg; enemy.attackCd=28; playHurtSound(); showMessage("You're hit."); updateHUD(); if(state.hp<=0){ state.hp=0; state.running=false; menu.style.display="flex"; menu.querySelector(".panel").innerHTML=`<h2>Round Lost</h2><p class="sub">You got dropped. Respawn and try the round again.</p><div class="btnRow"><button id="retryRoundBtn">Retry Round</button></div>`; document.getElementById("retryRoundBtn").addEventListener("click",()=>{ state.hp=100; menu.style.display="none"; beginRound(); }); updateHUD(); return; } } if(enemy.attackCd>0) enemy.attackCd--; }
+    for(const part of state.particles){ part.x+=part.dx; part.y+=part.dy; part.life--; } state.particles=state.particles.filter(p=>p.life>0);
+  }
+  function castRay(angle){ const p=state.player; const sin=Math.sin(angle), cos=Math.cos(angle); let dist=0, hitX=p.x, hitY=p.y; while(dist<20){ dist+=0.02; hitX=p.x+cos*dist; hitY=p.y+sin*dist; if(isWall(hitX,hitY)) break; } return {dist,hitX,hitY}; }
+  function render3D(){
+    ctx.clearRect(0,0,W,H); const sky=ctx.createLinearGradient(0,0,0,H/2); sky.addColorStop(0,"#677991"); sky.addColorStop(1,"#2f3442"); ctx.fillStyle=sky; ctx.fillRect(0,0,W,H/2); const floor=ctx.createLinearGradient(0,H/2,0,H); floor.addColorStop(0,"#2a2a2a"); floor.addColorStop(1,"#141414"); ctx.fillStyle=floor; ctx.fillRect(0,H/2,W,H/2);
+    const FOV=Math.PI/3, rays=Math.min(360,W), sliceW=W/rays;
+    for(let i=0;i<rays;i++){ const t=i/rays; const rayAngle=state.player.angle-FOV/2+t*FOV; const ray=castRay(rayAngle); const corrected=ray.dist*Math.cos(rayAngle-state.player.angle); const wallH=Math.min(H*1.7,H/Math.max(0.0001,corrected)); const shade=Math.max(25,185-corrected*18); ctx.fillStyle=`rgb(${shade},${shade},${shade})`; ctx.fillRect(i*sliceW,(H-wallH)/2,sliceW+1,wallH); }
+    const sprites=[]; for(const enemy of state.enemies){ if(!enemy.alive) continue; const dx=enemy.x-state.player.x, dy=enemy.y-state.player.y, dist=Math.hypot(dx,dy), angleTo=normalizeAngle(Math.atan2(dy,dx)-state.player.angle); if(Math.abs(angleTo)<FOV*0.8) sprites.push({enemy,dist,angleTo}); }
+    sprites.sort((a,b)=>b.dist-a.dist); for(const s of sprites){ const size=Math.min(H,H/Math.max(0.2,s.dist)); const x=W/2+(s.angleTo/(FOV/2))*(W/2)-size/2, y=H/2-size/2; ctx.fillStyle=s.enemy.hitFlash>0?"#fff":"#b52c2c"; ctx.fillRect(x,y,size,size); ctx.fillStyle="#1a1a1a"; ctx.fillRect(x+size*0.18,y+size*0.2,size*0.18,size*0.18); ctx.fillRect(x+size*0.64,y+size*0.2,size*0.18,size*0.18); ctx.fillRect(x+size*0.28,y+size*0.66,size*0.44,size*0.1); }
+    for(const p of state.particles){ const dx=p.x-state.player.x, dy=p.y-state.player.y, dist=Math.hypot(dx,dy), angleTo=normalizeAngle(Math.atan2(dy,dx)-state.player.angle); if(Math.abs(angleTo)<FOV*0.8){ const sx=W/2+(angleTo/(FOV/2))*(W/2), size=Math.max(2,20/Math.max(0.4,dist)); ctx.fillStyle=`rgba(255,220,120,${Math.max(0,p.life/20)})`; ctx.fillRect(sx,H/2,size,size); } }
+    drawWeapon(); drawMiniMap();
+  }
+  function drawWeapon(){ if(!state.weapon) return; const gunW=W*0.28, gunH=H*0.23, recoil=state.fireCooldown>state.weapon.fireDelay-3?14:0; ctx.fillStyle="#1a1a1a"; ctx.fillRect(W/2-gunW/2,H-gunH+recoil,gunW,gunH); ctx.fillStyle=state.weapon.color; ctx.fillRect(W/2-gunW*0.14,H-gunH*0.82+recoil,gunW*0.28,gunH*0.42); ctx.fillStyle="#666"; ctx.fillRect(W/2-gunW*0.04,H-gunH*0.98+recoil,gunW*0.08,gunH*0.24); }
+  function drawMiniMap(){ const scale=10, ox=12, oy=H-mapH*scale-12; ctx.globalAlpha=0.82; for(let y=0;y<mapH;y++){ for(let x=0;x<mapW;x++){ ctx.fillStyle=MAP[y][x]==="1"?"#666":"#232323"; ctx.fillRect(ox+x*scale,oy+y*scale,scale-1,scale-1); } } for(const e of state.enemies){ if(!e.alive) continue; ctx.fillStyle="#d33"; ctx.fillRect(ox+e.x*scale-2,oy+e.y*scale-2,4,4); } ctx.fillStyle="#4af"; ctx.beginPath(); ctx.arc(ox+state.player.x*scale,oy+state.player.y*scale,3,0,Math.PI*2); ctx.fill(); ctx.strokeStyle="#4af"; ctx.beginPath(); ctx.moveTo(ox+state.player.x*scale,oy+state.player.y*scale); ctx.lineTo(ox+state.player.x*scale+Math.cos(state.player.angle)*8,oy+state.player.y*scale+Math.sin(state.player.angle)*8); ctx.stroke(); ctx.globalAlpha=1; }
+  let audioCtx=null; function ensureAudio(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }
+  function tone(freq=220,dur=0.05,type='sine',vol=0.03,slideTo=null){ try{ ensureAudio(); const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.type=type; o.frequency.setValueAtTime(freq,audioCtx.currentTime); if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,audioCtx.currentTime+dur); g.gain.setValueAtTime(vol,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+dur); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur); }catch{} }
+  function playShotSound(){ tone(190,0.04,'sawtooth',0.06,120); } function playReloadSound(){ tone(260,0.05,'triangle',0.04,180); } function playDryFire(){ tone(110,0.03,'square',0.03); } function playHurtSound(){ tone(100,0.06,'square',0.05,70); } function playBuySound(){ tone(520,0.05,'sine',0.035,640); }
+  function startMatch(){ menu.style.display="none"; ensureAudio(); resetForNewMatch(); if(matchMedia("(pointer:fine)").matches) canvas.requestPointerLock?.(); }
+  startBtn.addEventListener("click", startMatch);
+  learnBtn.addEventListener("click",()=>{ menu.querySelector(".panel").innerHTML=`<h2>Study These Systems</h2><p class="sub">1. Map grid of walls.<br>2. Player x, y, angle movement.<br>3. Raycasting for fake 3D walls.<br>4. Enemy AI that chases when it sees you.<br>5. Gun stats object for different weapons.<br>6. Buy economy and round loop.</p><div class="btnRow"><button id="backBtn">Back</button></div>`; document.getElementById("backBtn").addEventListener("click",()=>location.reload()); });
+  loop(); function loop(){ update(); render3D(); requestAnimationFrame(loop); }
+})();
+</script>
+</body>
+</html>
